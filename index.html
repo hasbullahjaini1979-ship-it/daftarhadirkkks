@@ -236,6 +236,10 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--cream
 .form-group{margin-bottom:14px}
 .form-group label{display:block;font-size:12px;font-weight:600;color:var(--black-soft);margin-bottom:6px}
 .form-ctrl{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:9px;font-size:14px;font-family:inherit;outline:none;transition:.15s;background:#fff;color:var(--black)}
+.t24{display:flex;align-items:center;gap:6px}
+.t24 select{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--border);border-radius:9px;font-size:14px;font-family:inherit;outline:none;background:#fff;color:var(--black);cursor:pointer}
+.t24 select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(184,137,26,.12)}
+.t24 b{font-size:16px;color:var(--gray)}
 .form-ctrl:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(184,137,26,.12)}
 .form-hint{font-size:11px;color:var(--gray);margin-top:4px}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -526,7 +530,7 @@ tr:hover td{background:var(--cream)}tr:last-child td{border-bottom:none}
             </div>
           </div>
           <div class="page-body">
-            <div class="search-wrap"><input type="text" id="memberSearch" placeholder="Cari nama, sekolah, NIP..." oninput="renderMembers()"></div>
+            <div class="search-wrap"><input type="text" id="memberSearch" placeholder="Cari nama, sekolah, NIP..." oninput="renderMembers()" onsearch="renderMembers()" autocomplete="off"></div>
             <div id="membersContainer"></div>
           </div>
         </div>
@@ -761,8 +765,8 @@ tr:hover td{background:var(--cream)}tr:last-child td{border-bottom:none}
     <div class="info-note" style="margin-bottom:14px;">⏱️ Absensi <strong>dibuka pada jam mulai</strong> dan <strong>ditutup pada jam selesai</strong>.</div>
     <div class="form-group"><label>Tanggal Pertemuan *</label><input type="date" id="sDate" class="form-ctrl"></div>
     <div class="form-row">
-      <div class="form-group"><label>Jam Mulai *</label><input type="time" id="sStart" class="form-ctrl" oninput="updateSchedDur()"></div>
-      <div class="form-group"><label>Jam Selesai *</label><input type="time" id="sEnd" class="form-ctrl" oninput="updateSchedDur()"></div>
+      <div class="form-group"><label>Jam Mulai *</label><div class="t24"><select id="sStartH" onchange="t24Sync('sStart')" aria-label="Jam"></select><b>:</b><select id="sStartM" onchange="t24Sync('sStart')" aria-label="Menit"></select></div><input type="hidden" id="sStart"></div>
+      <div class="form-group"><label>Jam Selesai *</label><div class="t24"><select id="sEndH" onchange="t24Sync('sEnd')" aria-label="Jam"></select><b>:</b><select id="sEndM" onchange="t24Sync('sEnd')" aria-label="Menit"></select></div><input type="hidden" id="sEnd"></div>
     </div>
     <div id="sDur" class="form-hint" style="margin:-6px 0 14px;"></div>
     <div class="form-group"><label>Tempat / Lokasi *</label><input type="text" id="sLocation" class="form-ctrl" placeholder="Contoh: Aula SDN 1 Pangkalan Bun"></div>
@@ -1606,14 +1610,21 @@ function renderDashboard(){
 // MEMBERS
 // ============================================
 function renderMembers(){
-  const q=(document.getElementById('memberSearch')?.value||'').toLowerCase();
-  const f=members.filter(m=>m.name.toLowerCase().includes(q)||m.school.toLowerCase().includes(q)||(m.nip||'').toLowerCase().includes(q));
+  const norm=v=>String(v==null?'':v).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
+  const q=norm(document.getElementById('memberSearch')?.value||'');
+  const terms=q?q.split(' '):[];
+  // NIP/ID dari Sheets bisa berupa angka, jadi semua nilai dipaksa jadi teks agar pencarian tidak error
+  const f=members.filter(m=>{
+    const hay=norm([m.name,m.school,m.nip].join(' '));
+    return terms.every(t=>hay.includes(t));
+  });
   const c=document.getElementById('membersContainer'); if(!c) return;
   if(f.length===0){c.innerHTML='<div style="text-align:center;padding:40px;color:var(--gray);"><div style="font-size:44px;margin-bottom:10px;opacity:0.4;">👥</div><p>Tidak ada anggota</p></div>';return;}
   c.innerHTML=f.map(m=>{
     const cnt=attendance.filter(a=>a.memberId===m.id).length;
-    const init=(m.name||'?')[0].toUpperCase();
-    const color=AVATAR_COLORS[m.name.charCodeAt(0)%AVATAR_COLORS.length];
+    const nm=String(m.name||'?');
+    const init=nm[0].toUpperCase();
+    const color=AVATAR_COLORS[nm.charCodeAt(0)%AVATAR_COLORS.length];
     return `<div class="member-card"><div class="mc-row">
       <div class="mc-av" style="background:${color}">${init}</div>
       <div class="mc-info"><div class="mc-name">${m.name}</div>
@@ -1977,6 +1988,26 @@ function renderSchedules(){
 function toLocalDate(d){return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;}
 function toLocalTime(d){return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;}
 
+// ===== Pemilih jam format 24 jam (HH:MM) =====
+function t24Init(){
+  ['sStart','sEnd'].forEach(id=>{
+    const h=document.getElementById(id+'H'), m=document.getElementById(id+'M');
+    if(!h||h.options.length) return;
+    for(let i=0;i<24;i++) h.add(new Option(pad2(i),pad2(i)));
+    for(let i=0;i<60;i++) m.add(new Option(pad2(i),pad2(i)));
+  });
+}
+function t24Sync(id){
+  document.getElementById(id).value=document.getElementById(id+'H').value+':'+document.getElementById(id+'M').value;
+  updateSchedDur();
+}
+function setT24(id,val){
+  t24Init();
+  const [h,m]=(val||'08:00').split(':');
+  document.getElementById(id+'H').value=h; document.getElementById(id+'M').value=m;
+  document.getElementById(id).value=h+':'+m;
+}
+
 function updateSchedDur(){
   const el=document.getElementById('sDur'); if(!el) return;
   const a=document.getElementById('sStart').value, b=document.getElementById('sEnd').value;
@@ -1997,15 +2028,15 @@ function openSchedModal(key,label){
   if(s){
     const w=schedWindow(s);
     document.getElementById('sDate').value=toLocalDate(w.start);
-    document.getElementById('sStart').value=toLocalTime(w.start);
-    document.getElementById('sEnd').value=toLocalTime(w.end);
+    setT24('sStart',toLocalTime(w.start));
+    setT24('sEnd',toLocalTime(w.end));
     document.getElementById('sLocation').value=s.location;
     document.getElementById('sNote').value=s.note||'';
   } else {
     const[y,m]=key.split('-');
     document.getElementById('sDate').value=`${y}-${m}-01`;
-    document.getElementById('sStart').value='08:00';
-    document.getElementById('sEnd').value='12:00';
+    setT24('sStart','08:00');
+    setT24('sEnd','12:00');
     document.getElementById('sLocation').value=''; document.getElementById('sNote').value='';
   }
   updateSchedDur();
