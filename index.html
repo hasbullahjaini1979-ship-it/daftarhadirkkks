@@ -342,6 +342,19 @@ tr:hover td{background:var(--cream)}tr:last-child td{border-bottom:none}
   .hdr-right{margin-left:0;width:100%}
 }
 @media(min-width:1100px){.scan-grid{gap:20px}}
+
+/* LAPORAN — kontrol */
+.lp-seg{display:inline-flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:14px;max-width:100%}
+.lp-seg button{padding:9px 16px;background:#fff;border:none;border-right:1px solid var(--border);font-family:inherit;font-size:12.5px;font-weight:600;color:var(--gray);cursor:pointer;white-space:nowrap}
+.lp-seg button:last-child{border-right:none}
+.lp-seg button.active{background:var(--black);color:#fff}
+.lp-filters{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.lp-filters .form-group{margin:0;flex:1 1 150px;max-width:300px}
+.lp-chk{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin-top:14px;color:var(--black-soft);cursor:pointer;line-height:1.5}
+.lp-chk input{margin-top:3px}
+#lpOut:fullscreen{background:var(--cream);overflow:auto;padding:28px 40px}
+#lpOut:-webkit-full-screen{background:#f8fafc;overflow:auto;padding:28px 40px}
+@media(max-width:640px){.lp-seg button{padding:9px 11px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -410,6 +423,7 @@ tr:hover td{background:var(--cream)}tr:last-child td{border-bottom:none}
     <button class="tab-btn" onclick="requireAdmin('members',this)">👥 Anggota <span class="lock-icon">🔒</span></button>
     <button class="tab-btn" onclick="requireAdmin('attendance',this)">✅ Kehadiran <span class="lock-icon">🔒</span></button>
     <button class="tab-btn" onclick="requireAdmin('database',this)">📁 Database <span class="lock-icon">🔒</span></button>
+    <button class="tab-btn" onclick="requireAdmin('laporan',this)">📈 Laporan <span class="lock-icon">🔒</span></button>
     <button class="tab-btn" onclick="requireAdmin('schedules',this)">📅 Jadwal <span class="lock-icon">🔒</span></button>
     <button class="tab-btn" onclick="requireAdmin('export',this)">💾 Export/Import <span class="lock-icon">🔒</span></button>
     <button class="tab-btn" onclick="requireAdmin('settings',this)">⚙️ Pengaturan <span class="lock-icon">🔒</span></button>
@@ -482,6 +496,7 @@ tr:hover td{background:var(--cream)}tr:last-child td{border-bottom:none}
           <button class="sb-item" onclick="switchSub('members',this)"><span class="sb-icon">👥</span>Anggota</button>
           <button class="sb-item" onclick="switchSub('attendance',this)"><span class="sb-icon">✅</span>Kehadiran</button>
           <button class="sb-item" onclick="switchSub('database',this)"><span class="sb-icon">📁</span>Database Bulan</button>
+          <button class="sb-item" onclick="switchSub('laporan',this)"><span class="sb-icon">📈</span>Laporan</button>
         </div>
         <div class="sb-section">
           <div class="sb-label">PENGATURAN</div>
@@ -589,6 +604,35 @@ tr:hover td{background:var(--cream)}tr:last-child td{border-bottom:none}
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- LAPORAN -->
+        <div class="sub-page" id="sub-laporan">
+          <div class="page-hdr">
+            <div><h1>📈 Laporan Kehadiran</h1><p>Grafik persentase kehadiran untuk evaluasi seluruh peserta</p></div>
+            <div class="hdr-right">
+              <button class="btn btn-black btn-sm" onclick="lpFullscreen()">🖥️ Layar Penuh</button>
+              <button class="btn btn-green btn-sm" onclick="lpPrint()">🖨️ Cetak / PDF</button>
+              <button class="btn btn-ghost btn-sm" onclick="lpExcel()">📊 Excel</button>
+            </div>
+          </div>
+          <div class="page-body">
+            <div class="card"><div class="card-bd">
+              <div class="lp-seg" id="lpSeg">
+                <button type="button" data-m="month" onclick="lpSetMode('month')">Bulanan</button>
+                <button type="button" data-m="year" class="active" onclick="lpSetMode('year')">Tahunan</button>
+                <button type="button" data-m="range" onclick="lpSetMode('range')">Periode Tertentu</button>
+              </div>
+              <div class="lp-filters">
+                <div class="form-group" id="lpGMonth"><label>Bulan</label><select id="lpMonth" class="form-ctrl" onchange="renderLaporan()"></select></div>
+                <div class="form-group" id="lpGYear"><label>Tahun</label><select id="lpYear" class="form-ctrl" onchange="renderLaporan()"></select></div>
+                <div class="form-group" id="lpGFrom"><label>Dari</label><div style="display:flex;gap:6px;"><select id="lpFromM" class="form-ctrl" onchange="renderLaporan()"></select><select id="lpFromY" class="form-ctrl" onchange="renderLaporan()"></select></div></div>
+                <div class="form-group" id="lpGTo"><label>Sampai</label><div style="display:flex;gap:6px;"><select id="lpToM" class="form-ctrl" onchange="renderLaporan()"></select><select id="lpToY" class="form-ctrl" onchange="renderLaporan()"></select></div></div>
+              </div>
+              <label class="lp-chk"><input type="checkbox" id="lpNames" checked onchange="renderLaporan()"> Tampilkan nama peserta pada laporan (hilangkan centang bila hanya ingin menampilkan angka keseluruhan)</label>
+            </div></div>
+            <div id="lpOut"></div>
           </div>
         </div>
 
@@ -1572,12 +1616,13 @@ function switchSub(name, el){
   if(name==='members') renderMembers();
   if(name==='attendance'){renderAttTable();updateAttStats();}
   if(name==='database') populateMonthFilters();
+  if(name==='laporan') initLaporan();
   if(name==='schedules') renderSchedules();
   if(window.innerWidth<=768) document.getElementById('sidebar').classList.remove('open');
 }
 
 function toggleMobMenu(){ document.getElementById('sidebar').classList.toggle('open'); }
-function refreshAllAdmin(){ renderDashboard(); renderMembers(); renderAttTable(); updateAttStats(); populateMonthFilters(); renderSchedules(); }
+function refreshAllAdmin(){ renderDashboard(); renderMembers(); renderAttTable(); updateAttStats(); populateMonthFilters(); renderSchedules(); if(activeSubPage==='laporan') initLaporan(); }
 
 // ============================================
 // DASHBOARD
@@ -2071,6 +2116,332 @@ async function pushSchedules(){
 function deleteSchedModal(){ if(!editingSchedKey) return; delete schedules[editingSchedKey]; saveLocal(); closeSchedModal(); renderSchedules(); evaluateSchedule(); showToast('✅ Jadwal dihapus!','success'); pushSchedules(); }
 async function deleteSchedKey(key){ const ok=await confirmDialog('Hapus jadwal ini?'); if(!ok) return; delete schedules[key]; saveLocal(); renderSchedules(); evaluateSchedule(); showToast('✅ Jadwal dihapus!','success'); pushSchedules(); }
 async function saveSchedulesToGS(){ const ok=await confirmDialog('Simpan semua jadwal ke Google Sheets?'); if(!ok) return; await syncAll(); }
+
+// ============================================
+// LAPORAN — GRAFIK PERSENTASE KEHADIRAN
+// ============================================
+const MONTHS_SHORT=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const LP={mode:'year',names:true,last:null,ready:false};
+const LP_FONT="'Plus Jakarta Sans',Arial,sans-serif";
+const LP_CATS=[
+  {t:'Sangat Baik',r:'≥ 90%',c:'#067647',f:p=>p>=90},
+  {t:'Baik',r:'75–89%',c:'#b8891a',f:p=>p>=75&&p<90},
+  {t:'Cukup',r:'60–74%',c:'#dc6803',f:p=>p>=60&&p<75},
+  {t:'Perlu Ditingkatkan',r:'< 60%',c:'#b42318',f:p=>p<60}
+];
+const LP_CSS=`
+.lp{font-family:'Plus Jakarta Sans',Arial,sans-serif;color:#0f172a}
+.lp-head{margin-bottom:14px}
+.lp-head h2{font-family:'Sora','Plus Jakarta Sans',Arial,sans-serif;font-size:19px;font-weight:700}
+.lp-head p{font-size:12.5px;color:#64748b;margin-top:3px;line-height:1.6}
+.lp-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.lp-stat{background:#fff;border:1px solid #e2e8f0;border-left:4px solid #0f172a;border-radius:12px;padding:13px 16px}
+.lp-stat .l{font-size:10px;font-weight:700;letter-spacing:.06em;color:#64748b}
+.lp-stat .v{font-family:'Sora','Plus Jakarta Sans',Arial,sans-serif;font-size:26px;font-weight:700;margin-top:4px;line-height:1.1}
+.lp-stat .s{font-size:11px;color:#64748b;margin-top:3px}
+.lp-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:16px;overflow:hidden;break-inside:avoid;page-break-inside:avoid}
+.lp-card>h3{font-size:13.5px;font-weight:700;padding:12px 18px;border-bottom:1px solid #e2e8f0}
+.lp-card .b{padding:16px 18px}
+.lp-svg{width:100%;height:auto;display:block}
+.lp-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px}
+.lp-row>.lp-card{margin-bottom:16px}
+@media(max-width:760px){.lp-row{grid-template-columns:1fr}}
+.lp-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11.5px;color:#475569;margin-top:12px}
+.lp-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.lp-cats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lp-cat{border:1px solid #e2e8f0;border-left:4px solid #94a3b8;border-radius:10px;padding:10px 12px}
+.lp-cat .n{font-family:'Sora','Plus Jakarta Sans',Arial,sans-serif;font-size:24px;font-weight:700;line-height:1.1}
+.lp-cat .t{font-size:12px;font-weight:700;margin-top:2px}
+.lp-cat .r{font-size:11px;color:#64748b}
+.lp-eval{margin:0;padding-left:20px;font-size:13px;line-height:1.85;color:#1e293b}
+.lp-eval li{margin-bottom:2px}
+.lp-lists{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:560px){.lp-lists{grid-template-columns:1fr}}
+.lp-list h4{font-size:12.5px;font-weight:700;margin-bottom:6px}
+.lp-list ol{padding-left:20px;font-size:12.5px;line-height:1.85;color:#1e293b;margin:0}
+.lp-list .none{font-size:12px;color:#64748b;font-style:italic}
+.lp-empty{text-align:center;padding:48px 20px;color:#64748b;background:#fff;border:1px solid #e2e8f0;border-radius:12px}
+.lp-empty .ic{font-size:44px;opacity:.4;margin-bottom:10px}
+.lp-note{font-size:11px;color:#64748b;margin-top:10px;line-height:1.6}
+.lp-donut-wrap{max-width:250px;margin:0 auto}
+.lp-scroll{overflow-x:auto}
+@media(max-width:640px){.lp-scroll .lp-svg{min-width:620px}}
+`;
+const fpct=p=>(Math.round(p*10)/10).toString().replace('.',',')+'%';
+const lpColor=p=>p>=90?'#067647':p>=75?'#b8891a':p>=60?'#dc6803':'#b42318';
+const lpCat=p=>LP_CATS.find(c=>c.f(p))||LP_CATS[3];
+
+function lpMonthKey(a){
+  const s=String(a.month||'').trim().split(/\s+/);
+  const mi=MONTHS_ID.indexOf(s[0]), y=parseInt(s[s.length-1]);
+  if(mi>-1&&y) return `${y}-${pad2(mi+1)}`;
+  const d=new Date(a.date); return isNaN(d)?'':`${d.getFullYear()}-${pad2(d.getMonth()+1)}`;
+}
+function lpKeys(from,to){
+  const out=[]; let [y,m]=from.split('-').map(Number); const [ty,tm]=to.split('-').map(Number);
+  while((y<ty||(y===ty&&m<=tm))&&out.length<60){ out.push(`${y}-${pad2(m)}`); m++; if(m>12){m=1;y++;} }
+  return out;
+}
+// Peta bulan → himpunan anggota yang HADIR. Bulan dianggap "terlaksana" bila ada data absensi,
+// atau jadwalnya sudah lewat jam selesai.
+function lpData(){
+  const ids=new Set(members.map(m=>String(m.id))), by={};
+  attendance.forEach(a=>{
+    const k=lpMonthKey(a); if(!k) return;
+    const set=by[k]||(by[k]=new Set());
+    if((a.status||'HADIR')==='HADIR'&&ids.has(String(a.memberId))) set.add(String(a.memberId));
+  });
+  const now=new Date();
+  Object.entries(schedules).forEach(([k,s])=>{
+    try{ if(!by[k]&&schedWindow(s).closeAt<=now) by[k]=new Set(); }catch(e){}
+  });
+  return by;
+}
+function lpCompute(r){
+  const by=lpData(), total=members.length;
+  const multi=r.from.slice(0,4)!==r.to.slice(0,4);
+  const slots=lpKeys(r.from,r.to).map(k=>{
+    const set=by[k]||null, [y,m]=k.split('-').map(Number);
+    return {key:k,y,m,label:MONTHS_ID[m-1]+' '+y,short:MONTHS_SHORT[m-1]+(multi?' ’'+String(y).slice(2):''),
+      held:!!set,set,hadir:set?set.size:0,total,
+      pct:set?(total?Math.round(set.size/total*1000)/10:0):null};
+  });
+  const held=slots.filter(s=>s.held);
+  const sumH=held.reduce((a,s)=>a+s.hadir,0);
+  const avg=(held.length&&total)?Math.round(sumH/(held.length*total)*1000)/10:null;
+  const ms=members.map(m=>{
+    const att=held.filter(s=>s.set.has(String(m.id))).length;
+    return {m,att,pct:held.length?Math.round(att/held.length*1000)/10:0};
+  }).sort((a,b)=>b.pct-a.pct||String(a.m.name).localeCompare(String(b.m.name)));
+  const pk=Object.keys(by).sort().filter(k=>k<r.from).pop();
+  const prev=pk&&total?{label:MONTHS_ID[+pk.slice(5)-1]+' '+pk.slice(0,4),pct:Math.round(by[pk].size/total*1000)/10}:null;
+  return {slots,held,total,avg,ms,sumH,prev};
+}
+
+// ---------- GRAFIK SVG ----------
+function lpBarSVG(slots,avg){
+  const n=slots.length, W=760, H=370, ml=46, mr=78, mt=34, mb=n>12?78:60;
+  const pw=W-ml-mr, ph=H-mt-mb, band=pw/n, bw=Math.min(64,band*0.62);
+  const Y=v=>mt+ph-(v/100)*ph;
+  let s=`<svg class="lp-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${LP_FONT}" role="img" aria-label="Grafik persentase kehadiran per bulan">`;
+  [0,25,50,75,100].forEach(v=>{
+    s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e2e8f0"/><text x="${ml-8}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="#64748b">${v}%</text>`;
+  });
+  slots.forEach((m,i)=>{
+    const cx=ml+band*i+band/2, ly=H-mb+20;
+    if(m.pct==null){
+      s+=`<text x="${cx}" y="${Y(0)-8}" text-anchor="middle" font-size="13" fill="#94a3b8">–</text>`;
+    } else {
+      const h=Math.max(2,ph*m.pct/100);
+      s+=`<rect x="${cx-bw/2}" y="${Y(0)-h}" width="${bw}" height="${h}" rx="5" fill="${lpColor(m.pct)}"><title>${esc(m.label)}: ${fpct(m.pct)} (${m.hadir} dari ${m.total} anggota)</title></rect>`;
+      s+=`<text x="${cx}" y="${Y(0)-h-7}" text-anchor="middle" font-size="${n>12?11:13}" font-weight="700" fill="#0f172a">${fpct(m.pct)}</text>`;
+    }
+    if(n>12) s+=`<text transform="rotate(-40 ${cx} ${ly})" x="${cx}" y="${ly}" text-anchor="end" font-size="11" fill="#334155">${esc(m.short)}</text>`;
+    else {
+      s+=`<text x="${cx}" y="${ly}" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">${esc(m.short)}</text>`;
+      if(m.pct!=null) s+=`<text x="${cx}" y="${ly+16}" text-anchor="middle" font-size="10.5" fill="#64748b">${m.hadir}/${m.total}</text>`;
+    }
+  });
+  if(avg!=null){
+    s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="#0f172a" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="6 5"/>`;
+    s+=`<text x="${W-mr+8}" y="${Y(avg)-2}" font-size="11" fill="#64748b">Rata-rata</text><text x="${W-mr+8}" y="${Y(avg)+14}" font-size="13" font-weight="800" fill="#0f172a">${fpct(avg)}</text>`;
+  }
+  return s+'</svg>';
+}
+function lpDonutSVG(pct,sub){
+  const R=78, C=2*Math.PI*R, d=C*pct/100;
+  return `<svg class="lp-svg" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" font-family="${LP_FONT}" role="img" aria-label="Persentase kehadiran ${fpct(pct)}">
+    <circle cx="110" cy="110" r="${R}" fill="none" stroke="#fda29b" stroke-width="28"/>
+    <circle cx="110" cy="110" r="${R}" fill="none" stroke="#067647" stroke-width="28" stroke-dasharray="${d} ${C-d}" transform="rotate(-90 110 110)"/>
+    <text x="110" y="112" text-anchor="middle" font-size="34" font-weight="800" fill="#0f172a">${fpct(pct)}</text>
+    <text x="110" y="134" text-anchor="middle" font-size="12" fill="#64748b">${esc(sub)}</text></svg>`;
+}
+function lpMemberSVG(rows,nMeet){
+  const W=760, rh=26, mt=6, ml=250, mr=112, H=mt+rows.length*rh+6, bw=W-ml-mr;
+  let s=`<svg class="lp-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${LP_FONT}" role="img" aria-label="Persentase kehadiran per peserta">`;
+  rows.forEach((r,i)=>{
+    const y=mt+i*rh, nm=String(r.m.name||''), cut=nm.length>34?nm.slice(0,33)+'…':nm;
+    s+=`<text x="${ml-10}" y="${y+rh/2+4}" text-anchor="end" font-size="12" fill="#1e293b"><title>${esc(nm)} — ${esc(r.m.school)}</title>${i+1}. ${esc(cut)}</text>`;
+    s+=`<rect x="${ml}" y="${y+5}" width="${bw}" height="${rh-10}" rx="5" fill="#f1f5f9"/>`;
+    if(r.pct>0) s+=`<rect x="${ml}" y="${y+5}" width="${Math.max(4,bw*r.pct/100)}" height="${rh-10}" rx="5" fill="${lpColor(r.pct)}"/>`;
+    s+=`<text x="${W-mr+10}" y="${y+rh/2+4}" font-size="11.5" font-weight="700" fill="#0f172a">${fpct(r.pct)} <tspan font-weight="400" fill="#64748b">(${r.att}/${nMeet})</tspan></text>`;
+  });
+  return s+'</svg>';
+}
+function lpLegend(){ return `<div class="lp-legend">${LP_CATS.map(c=>`<span><i style="background:${c.c}"></i>${c.t} (${c.r})</span>`).join('')}</div>`; }
+
+// ---------- EVALUASI OTOMATIS ----------
+function lpEvalLines(d,r){
+  const L=[], n=d.held.length, t=d.total;
+  if(r.mode==='month'){
+    const m=d.held[0];
+    L.push(`Pada pertemuan <strong>${esc(m.label)}</strong>, <strong>${m.hadir}</strong> dari <strong>${t}</strong> anggota hadir (<strong>${fpct(m.pct)}</strong>), sedangkan ${t-m.hadir} anggota tidak hadir.`);
+    L.push(`Tingkat kehadiran tergolong <strong>${lpCat(m.pct).t}</strong>.`);
+    if(d.prev){
+      const diff=Math.round((m.pct-d.prev.pct)*10)/10;
+      L.push(diff===0?`Kehadiran sama dengan pertemuan sebelumnya (${esc(d.prev.label)}: ${fpct(d.prev.pct)}).`
+        :`Dibanding pertemuan sebelumnya (${esc(d.prev.label)}: ${fpct(d.prev.pct)}), kehadiran ${diff>0?'<strong>naik</strong>':'<strong>turun</strong>'} ${fpct(Math.abs(diff)).replace('%','')} poin persentase.`);
+    }
+    return L;
+  }
+  L.push(`Rata-rata kehadiran <strong>${esc(r.title)}</strong> sebesar <strong>${fpct(d.avg)}</strong> dari <strong>${n}</strong> pertemuan, atau rata-rata ${Math.round(d.sumH/n)} dari ${t} anggota hadir pada setiap pertemuan. Tingkat kehadiran tergolong <strong>${lpCat(d.avg).t}</strong>.`);
+  if(n>1){
+    const hi=d.held.reduce((a,b)=>b.pct>a.pct?b:a), lo=d.held.reduce((a,b)=>b.pct<a.pct?b:a);
+    if(hi.pct!==lo.pct) L.push(`Kehadiran tertinggi pada <strong>${esc(hi.label)}</strong> (${fpct(hi.pct)}) dan terendah pada <strong>${esc(lo.label)}</strong> (${fpct(lo.pct)}).`);
+    else L.push(`Kehadiran stabil di angka ${fpct(hi.pct)} pada seluruh pertemuan.`);
+  }
+  if(n>=3){
+    const h=Math.floor(n/2), a1=d.held.slice(0,h).reduce((a,s)=>a+s.pct,0)/h, a2=d.held.slice(-h).reduce((a,s)=>a+s.pct,0)/h, df=a2-a1;
+    L.push(df>=5?`Kecenderungan kehadiran <strong>meningkat</strong> (rata-rata paruh awal ${fpct(a1)} menjadi ${fpct(a2)} pada paruh akhir periode).`
+      :df<=-5?`Kecenderungan kehadiran <strong>menurun</strong> (rata-rata paruh awal ${fpct(a1)} menjadi ${fpct(a2)} pada paruh akhir periode). Perlu dicari penyebab dan langkah perbaikannya.`
+      :`Kecenderungan kehadiran relatif <strong>stabil</strong> sepanjang periode.`);
+  }
+  const full=d.ms.filter(x=>x.pct>=100).length, low=d.ms.filter(x=>x.pct<60).length, zero=d.ms.filter(x=>x.att===0).length;
+  if(full) L.push(`<strong>${full}</strong> peserta (${fpct(full/t*100)}) hadir pada seluruh pertemuan — patut diapresiasi.`);
+  if(low) L.push(`<strong>${low}</strong> peserta (${fpct(low/t*100)}) memiliki kehadiran di bawah 60% dan perlu mendapat perhatian serta dorongan untuk lebih aktif.`);
+  if(zero) L.push(`${zero} peserta belum pernah hadir pada periode ini.`);
+  return L;
+}
+
+// ---------- RAKIT TAMPILAN ----------
+function lpHTML(d,r){
+  if(!d.total) return `<div class="lp-empty"><div class="ic">👥</div><p>Belum ada data anggota.</p></div>`;
+  if(!d.held.length) return `<div class="lp-empty"><div class="ic">📈</div><p><strong>Belum ada pertemuan yang terlaksana pada periode ini.</strong></p><p style="font-size:12px;margin-top:6px;">Bulan dihitung bila sudah ada data absensi atau jadwalnya telah berakhir.<br>Coba pilih bulan / periode lain.</p></div>`;
+  const names=LP.names, n=d.held.length;
+  const eval_=`<div class="lp-card"><h3>📝 Evaluasi</h3><div class="b"><ul class="lp-eval">${lpEvalLines(d,r).map(x=>`<li>${x}</li>`).join('')}</ul></div></div>`;
+  const donutLegend=`<div class="lp-legend" style="justify-content:center"><span><i style="background:#067647"></i>Hadir</span><span><i style="background:#fda29b"></i>Tidak hadir</span></div>`;
+
+  if(r.mode==='month'){
+    const m=d.held[0], sch=schedules[m.key];
+    const sub=sch?`${dtStr(sch.datetime,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${rangeStr(sch)} · 📍 ${esc(sch.location)}`:'';
+    const hadir=d.ms.filter(x=>m.set.has(String(x.m.id))).map(x=>x.m).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+    const tidak=members.filter(x=>!m.set.has(String(x.id))).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+    const li=a=>a.length?`<ol>${a.map(x=>`<li>${esc(x.name)} <span style="color:#64748b;font-size:11px">— ${esc(x.school)}</span></li>`).join('')}</ol>`:`<div class="none">Tidak ada</div>`;
+    return `<div class="lp"><div class="lp-head"><h2>Kehadiran Pertemuan ${esc(m.label)}</h2><p>${sub}</p></div>
+      <div class="lp-stats">
+        <div class="lp-stat" style="border-left-color:${lpColor(m.pct)}"><div class="l">PERSENTASE KEHADIRAN</div><div class="v" style="color:${lpColor(m.pct)}">${fpct(m.pct)}</div><div class="s">${lpCat(m.pct).t}</div></div>
+        <div class="lp-stat" style="border-left-color:#067647"><div class="l">HADIR</div><div class="v" style="color:#067647">${m.hadir}</div><div class="s">dari ${d.total} anggota</div></div>
+        <div class="lp-stat" style="border-left-color:#b42318"><div class="l">TIDAK HADIR</div><div class="v" style="color:#b42318">${d.total-m.hadir}</div><div class="s">anggota</div></div>
+      </div>
+      <div class="${names?'lp-row':''}">
+        <div class="lp-card"><h3>📊 Komposisi Kehadiran</h3><div class="b"><div class="lp-donut-wrap">${lpDonutSVG(m.pct,'kehadiran')}</div>${donutLegend}</div></div>
+        ${names?`<div class="lp-card"><h3>👥 Daftar Peserta</h3><div class="b"><div class="lp-lists">
+          <div class="lp-list"><h4 style="color:#067647">✔ Hadir (${hadir.length})</h4>${li(hadir)}</div>
+          <div class="lp-list"><h4 style="color:#b42318">✘ Tidak hadir (${tidak.length})</h4>${li(tidak)}</div></div></div></div>`:''}
+      </div>${eval_}</div>`;
+  }
+
+  const hi=n>1?d.held.reduce((a,b)=>b.pct>a.pct?b:a):null, lo=n>1?d.held.reduce((a,b)=>b.pct<a.pct?b:a):null;
+  const cnt=LP_CATS.map(c=>d.ms.filter(x=>c.f(x.pct)).length);
+  const stat4=n>1?[
+    ['TERTINGGI',fpct(hi.pct),hi.label,'#067647'],['TERENDAH',fpct(lo.pct),lo.label,'#b42318']
+  ]:[['ANGGOTA',d.total,'orang','#0f172a'],['HADIR',d.held[0].hadir,'orang','#067647']];
+  return `<div class="lp"><div class="lp-head"><h2>Evaluasi Kehadiran — ${esc(r.title)}</h2><p>${n} pertemuan terlaksana · ${d.total} anggota${d.slots.length>n?` · ${d.slots.length-n} bulan tanpa pertemuan tidak dihitung`:''}</p></div>
+    <div class="lp-stats">
+      <div class="lp-stat" style="border-left-color:${lpColor(d.avg)}"><div class="l">RATA-RATA KEHADIRAN</div><div class="v" style="color:${lpColor(d.avg)}">${fpct(d.avg)}</div><div class="s">${lpCat(d.avg).t}</div></div>
+      <div class="lp-stat"><div class="l">PERTEMUAN</div><div class="v">${n}</div><div class="s">terlaksana</div></div>
+      ${stat4.map(x=>`<div class="lp-stat" style="border-left-color:${x[3]}"><div class="l">${x[0]}</div><div class="v" style="color:${x[3]}">${x[1]}</div><div class="s">${esc(x[2])}</div></div>`).join('')}
+    </div>
+    <div class="lp-card"><h3>📈 Persentase Kehadiran per Pertemuan</h3><div class="b"><div class="lp-scroll">${lpBarSVG(d.slots,d.avg)}</div>${lpLegend()}
+      <div class="lp-note">Persentase = jumlah anggota yang hadir ÷ jumlah seluruh anggota (${d.total}). Garis putus-putus menunjukkan rata-rata periode.</div></div></div>
+    <div class="lp-row">
+      <div class="lp-card"><h3>🎯 Rata-rata Hadir vs Tidak Hadir</h3><div class="b"><div class="lp-donut-wrap">${lpDonutSVG(d.avg,'rata-rata')}</div>${donutLegend}</div></div>
+      <div class="lp-card"><h3>🏅 Sebaran Peserta Menurut Tingkat Kehadiran</h3><div class="b"><div class="lp-cats">
+        ${LP_CATS.map((c,i)=>`<div class="lp-cat" style="border-left-color:${c.c}"><div class="n" style="color:${c.c}">${cnt[i]}</div><div class="t">${c.t}</div><div class="r">${c.r} · ${fpct(d.total?cnt[i]/d.total*100:0)} peserta</div></div>`).join('')}</div>
+        <div class="lp-note">Dihitung dari persentase kehadiran masing-masing peserta pada ${n} pertemuan.</div></div></div>
+    </div>
+    ${names?`<div class="lp-card"><h3>👥 Persentase Kehadiran per Peserta</h3><div class="b"><div class="lp-scroll">${lpMemberSVG(d.ms,n)}</div>${lpLegend()}</div></div>`:''}
+    ${eval_}</div>`;
+}
+
+// ---------- KONTROL ----------
+function lpRange(){
+  const g=id=>document.getElementById(id).value;
+  if(LP.mode==='month'){
+    const y=g('lpYear'), m=g('lpMonth'); return {mode:'month',from:`${y}-${m}`,to:`${y}-${m}`,title:`${MONTHS_ID[+m-1]} ${y}`};
+  }
+  if(LP.mode==='year'){ const y=g('lpYear'); return {mode:'year',from:`${y}-01`,to:`${y}-12`,title:`Tahun ${y}`}; }
+  let a=`${g('lpFromY')}-${g('lpFromM')}`, b=`${g('lpToY')}-${g('lpToM')}`;
+  if(a>b) [a,b]=[b,a];
+  const t=k=>`${MONTHS_ID[+k.slice(5)-1]} ${k.slice(0,4)}`;
+  return {mode:'range',from:a,to:b,title:a===b?t(a):`${t(a)} s/d ${t(b)}`};
+}
+function lpSetMode(m){
+  LP.mode=m;
+  document.querySelectorAll('#lpSeg button').forEach(b=>b.classList.toggle('active',b.dataset.m===m));
+  document.getElementById('lpGMonth').style.display=m==='month'?'':'none';
+  document.getElementById('lpGYear').style.display=(m==='month'||m==='year')?'':'none';
+  ['lpGFrom','lpGTo'].forEach(id=>document.getElementById(id).style.display=m==='range'?'':'none');
+  renderLaporan();
+}
+function initLaporan(){
+  if(!document.getElementById('lpStyle')){ const s=document.createElement('style'); s.id='lpStyle'; s.textContent=LP_CSS; document.head.appendChild(s); }
+  const by=lpData(), keys=Object.keys(by).sort(), cy=new Date().getFullYear();
+  const years=[...new Set([cy,...keys.map(k=>+k.slice(0,4))])].sort((a,b)=>b-a);
+  const yOpts=years.map(y=>`<option value="${y}">${y}</option>`).join('');
+  const mOpts=MONTHS_ID.map((n,i)=>`<option value="${pad2(i+1)}">${n}</option>`).join('');
+  const keep={};
+  ['lpYear','lpFromY','lpToY','lpMonth','lpFromM','lpToM'].forEach(id=>{const e=document.getElementById(id); keep[id]=e.value;});
+  ['lpYear','lpFromY','lpToY'].forEach(id=>document.getElementById(id).innerHTML=yOpts);
+  ['lpMonth','lpFromM','lpToM'].forEach(id=>document.getElementById(id).innerHTML=mOpts);
+  if(!LP.ready){
+    // bawaan: pertemuan terakhir yang sudah terlaksana
+    const last=keys.length?keys[keys.length-1]:`${cy}-${pad2(new Date().getMonth()+1)}`;
+    const ly=last.slice(0,4), lm=last.slice(5);
+    const set=(id,v)=>document.getElementById(id).value=v;
+    set('lpYear',ly); set('lpMonth',lm); set('lpFromY',ly); set('lpFromM','01'); set('lpToY',ly); set('lpToM',lm);
+    LP.ready=true;
+  } else Object.entries(keep).forEach(([id,v])=>{ if(v) document.getElementById(id).value=v; });
+  lpSetMode(LP.mode);
+}
+function renderLaporan(){
+  const out=document.getElementById('lpOut'); if(!out) return;
+  LP.names=document.getElementById('lpNames').checked;
+  const r=lpRange(), d=lpCompute(r);
+  LP.last={d,r};
+  out.innerHTML=lpHTML(d,r);
+}
+function lpFullscreen(){
+  const el=document.getElementById('lpOut');
+  try{ (el.requestFullscreen||el.webkitRequestFullscreen).call(el); }
+  catch(e){ showToast('Browser tidak mendukung layar penuh','warning'); }
+}
+function lpPrint(){
+  if(!LP.last||!LP.last.d.held.length){ showToast('Belum ada data untuk dicetak','warning'); return; }
+  const {d,r}=LP.last, logo=kkksLogo||LOGO_DATA;
+  const pd=new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
+  const pw=window.open('','','width=900,height=700');
+  if(!pw){ showToast('Pop-up diblokir browser. Izinkan pop-up lalu coba lagi.','error'); return; }
+  pw.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Laporan Kehadiran ${esc(r.title)}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+  <style>${LP_CSS}
+  *{box-sizing:border-box}body{margin:0;padding:12mm 14mm;background:#fff;font-family:'Plus Jakarta Sans',Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .kop{display:flex;align-items:center;justify-content:center;gap:18px;border-bottom:3px solid #1a1a1a;padding-bottom:12px;margin-bottom:16px;text-align:center}
+  .kop img{width:64px;height:64px;object-fit:contain}.kop h2{font-size:14pt;margin:0 0 3px}.kop h3{font-size:12pt;margin:0 0 3px}.kop p{font-size:9.5pt;color:#666;margin:0}
+  .ttd{margin-top:28px;display:flex;justify-content:space-between;font-size:11pt;break-inside:avoid}.ttd>div{text-align:center;width:44%}.ttd .sp{height:54px}
+  @page{size:A4;margin:8mm}</style></head><body>
+  <div class="kop"><img src="${logo}"><div><h2>LAPORAN EVALUASI KEHADIRAN KEPALA SEKOLAH</h2><h3>KKKS PANGERAN SUKMA ARYA NINGRAT</h3><p>Kecamatan Arut Selatan, Kabupaten Kotawaringin Barat, Kalimantan Tengah</p></div><img src="${logo}"></div>
+  ${lpHTML(d,r)}
+  <div class="ttd"><div>Pangkalan Bun, ${pd}<br><strong>Ketua KKKS</strong><div class="sp"></div><strong><u>HASBULLAH JAINI, S.Pd.SD.,M.M.</u></strong></div>
+  <div><br><strong>Sekretaris</strong><div class="sp"></div><strong><u>SETIA TUKUL SARWONO, S.Pd.SD.</u></strong></div></div>
+  <script>window.onload=function(){setTimeout(function(){window.print();},700);};<\/script></body></html>`);
+  pw.document.close();
+}
+function lpExcel(){
+  if(!LP.last||!LP.last.d.held.length){ showToast('Belum ada data untuk diexport','warning'); return; }
+  const {d,r}=LP.last, wb=XLSX.utils.book_new();
+  const a=[['Bulan','Hadir','Jumlah Anggota','Persentase (%)']];
+  d.slots.forEach(s=>a.push([s.label,s.held?s.hadir:'-',d.total,s.held?s.pct:'Tidak ada pertemuan']));
+  a.push([]); a.push(['Rata-rata','','',d.avg]);
+  const w1=XLSX.utils.aoa_to_sheet(a); w1['!cols']=[{wch:20},{wch:10},{wch:16},{wch:20}];
+  XLSX.utils.book_append_sheet(wb,w1,'Per Bulan');
+  const b=[['No','Nama','Sekolah','NIP','Hadir','Jumlah Pertemuan','Persentase (%)','Kategori']];
+  d.ms.forEach((x,i)=>b.push([i+1,x.m.name,x.m.school,x.m.nip,x.att,d.held.length,x.pct,lpCat(x.pct).t]));
+  const w2=XLSX.utils.aoa_to_sheet(b); w2['!cols']=[{wch:5},{wch:32},{wch:35},{wch:20},{wch:8},{wch:18},{wch:15},{wch:20}];
+  XLSX.utils.book_append_sheet(wb,w2,'Per Peserta');
+  XLSX.writeFile(wb,`Laporan_Kehadiran_${r.title.replace(/[^\w]+/g,'_')}.xlsx`);
+  showToast('✅ Excel didownload!','success');
+}
 
 // ============================================
 // EXPORT/IMPORT
