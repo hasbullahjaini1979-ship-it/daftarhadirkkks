@@ -10,6 +10,8 @@
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* ============================================
@@ -355,6 +357,56 @@ tr:hover td{background:var(--cream)}tr:last-child td{border-bottom:none}
 #lpOut:fullscreen{background:var(--cream);overflow:auto;padding:28px 40px}
 #lpOut:-webkit-full-screen{background:#f8fafc;overflow:auto;padding:28px 40px}
 @media(max-width:640px){.lp-seg button{padding:9px 11px;font-size:12px}}
+
+/* CETAK KARTU ANGGOTA (publik) */
+.kt-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}
+@media(max-width:800px){.kt-grid{grid-template-columns:minmax(0,1fr)}}
+.kt-filter{display:grid;gap:10px;margin-bottom:12px}
+.kt-filter label{display:grid;gap:5px;font-size:12px;font-weight:600;color:var(--black-soft)}
+.kt-filter input,.kt-filter select{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:14px;background:#fff;color:var(--black)}
+.kt-count{font-size:12px;color:var(--gray);margin-bottom:6px}
+.kt-list{max-height:380px;overflow:auto;border:1px solid var(--border);border-radius:8px}
+.kt-item{display:block;width:100%;text-align:left;padding:10px 12px;background:#fff;border:0;border-bottom:1px solid var(--border);font:inherit;cursor:pointer;color:var(--black)}
+.kt-item:last-child{border-bottom:0}
+.kt-item:hover{background:var(--cream)}
+.kt-item.active{background:var(--gold-pale);box-shadow:inset 3px 0 var(--gold)}
+.kt-item strong{display:block;font-size:13px}.kt-item span{font-size:12px;color:var(--gray)}
+.kt-empty{padding:28px 14px;text-align:center;color:var(--gray);font-size:13px}
+.kt-preview{background:var(--cream-dark);border-radius:10px;padding:20px 14px;min-height:240px;display:flex;align-items:center;justify-content:center}
+.kt-preview img{width:100%;max-width:486px;height:auto;display:block}
+.kt-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.kt-actions button{flex:1 1 150px;justify-content:center}
+.kt-actions button:disabled{opacity:.45;cursor:not-allowed}
+.kt-note{font-size:12px;color:var(--gray);margin-top:10px;line-height:1.5}
+
+/* Desain kartu (sama dengan menu Cetak Kartu admin) */
+#ktStage{position:fixed;left:-10000px;top:0}
+.kcard{width:3.375in;height:2.125in;background:linear-gradient(135deg,#b91c1c 0%,#d4a017 100%);border-radius:12px;padding:14px;color:#fff;position:relative;overflow:hidden;font-family:Arial,sans-serif;line-height:normal;text-align:left}
+.kcard .hdr{display:flex;align-items:center;gap:10px;margin-bottom:7px}
+.kcard .logo{width:46px;height:46px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;border:2px solid rgba(255,255,255,.4)}
+.kcard .logo img{max-width:100%;max-height:100%}
+.kcard .t1{font-size:7px;font-weight:600}.kcard .t2{font-size:11px;font-weight:800}.kcard .t3{font-size:7px;opacity:.85}
+.kcard .divider{height:1px;background:rgba(255,255,255,.3);margin:6px 0}
+.kcard .body{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.kcard .left{min-width:0;flex:1}
+.kcard .name{font-size:13px;font-weight:800;margin-bottom:2px}.kcard .school{font-size:8px;opacity:.9}.kcard .nip{font-size:7px;opacity:.8}
+.kcard .issue{font-size:7px;opacity:.8;margin-top:8px;line-height:1.5}
+.kcard .sig{font-size:7px;font-weight:800;margin-top:5px;text-decoration:underline}
+.kcard .qr{width:80px;height:80px;background:#fff;padding:4px;border-radius:6px;flex-shrink:0}
+.kcard .qr img,.kcard .qr canvas{width:72px;height:72px}
+.kcard .footer{position:absolute;bottom:5px;left:14px;font-size:6px;opacity:.6}
+
+/* Tombol menu admin tidak menutupi halaman cetak kartu */
+body:has(#tab-kartu.active) .mob-menu-btn{display:none}
+
+/* Saat mencetak dari halaman publik, hanya kartu yang tampil */
+#ktPrint{display:none}
+@media print{
+  body.kt-printing{background:#fff!important;margin:0;padding:0;min-height:0}
+  body.kt-printing>*:not(#ktPrint){display:none!important}
+  body.kt-printing #ktPrint{display:block!important;padding:10mm}
+  #ktPrint img{width:3.375in;height:2.125in;display:block}
+}
 </style>
 </head>
 <body>
@@ -420,6 +472,7 @@ tr:hover td{background:var(--cream)}tr:last-child td{border-bottom:none}
   <!-- TAB NAV -->
   <div class="tab-nav">
     <button class="tab-btn active" onclick="switchTab('scan',this)">📷 Scan Absen</button>
+    <button class="tab-btn" onclick="switchTab('kartu',this); initKartu()">🪪 Cetak Kartu</button>
     <button class="tab-btn" onclick="requireAdmin('members',this)">👥 Anggota <span class="lock-icon">🔒</span></button>
     <button class="tab-btn" onclick="requireAdmin('attendance',this)">✅ Kehadiran <span class="lock-icon">🔒</span></button>
     <button class="tab-btn" onclick="requireAdmin('database',this)">📁 Database <span class="lock-icon">🔒</span></button>
@@ -427,6 +480,36 @@ tr:hover td{background:var(--cream)}tr:last-child td{border-bottom:none}
     <button class="tab-btn" onclick="requireAdmin('schedules',this)">📅 Jadwal <span class="lock-icon">🔒</span></button>
     <button class="tab-btn" onclick="requireAdmin('export',this)">💾 Export/Import <span class="lock-icon">🔒</span></button>
     <button class="tab-btn" onclick="requireAdmin('settings',this)">⚙️ Pengaturan <span class="lock-icon">🔒</span></button>
+  </div>
+
+  <!-- ======== CETAK KARTU (PUBLIK) ======== -->
+  <div class="tab-content" id="tab-kartu">
+    <div class="content-wrap">
+      <div class="kt-grid">
+        <div class="panel">
+          <div class="panel-head"><span>🔎</span><h2>Cari Anggota</h2></div>
+          <div class="panel-body">
+            <div class="kt-filter">
+              <label>Nama<input type="search" id="ktName" placeholder="Ketik nama anggota" autocomplete="off" oninput="renderKartuList()"></label>
+              <label>Nama sekolah<select id="ktSchool" onchange="renderKartuList()"></select></label>
+            </div>
+            <div class="kt-count" id="ktCount" aria-live="polite"></div>
+            <div class="kt-list" id="ktList"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span>🪪</span><h2>Pratinjau Kartu Anggota</h2></div>
+          <div class="panel-body">
+            <div class="kt-preview" id="ktPreview" aria-live="polite"></div>
+            <div class="kt-actions">
+              <button class="btn btn-gold" id="ktBtnPrint" onclick="printKartu()" disabled>🖨️ Cetak</button>
+              <button class="btn btn-gold" id="ktBtnPdf" onclick="downloadKartuPDF()" disabled>⬇️ Download PDF</button>
+            </div>
+            <p class="kt-note">Ukuran kartu 85,7 × 54 mm. Saat mencetak, pilih skala 100% (ukuran sebenarnya).</p>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ======== SCAN TAB ======== -->
@@ -2533,6 +2616,99 @@ function printAllCards(){
   setTimeout(()=>{window.print();},1500);
   <\/script></body></html>`);
   pw.document.close();
+}
+
+// ============================================
+// CETAK KARTU ANGGOTA (PUBLIK)
+// ============================================
+let ktSelected=null, ktImage=null, ktJob=0;
+
+function initKartu(){
+  const sel=document.getElementById('ktSchool'), cur=sel.value;
+  const schools=[...new Set(members.map(m=>String(m.school||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
+  sel.innerHTML='<option value="">Semua sekolah</option>'+schools.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');
+  sel.value=schools.includes(cur)?cur:'';
+  renderKartuList();
+  // Buat ulang pratinjau agar mengikuti data terbaru
+  const m=members.find(x=>x.id===ktSelected);
+  if(m) selectKartu(m.id); else resetKartu();
+}
+function resetKartu(){
+  ktJob++; ktSelected=null; ktImage=null; setKartuButtons(false);
+  document.getElementById('ktPreview').innerHTML='<div class="kt-empty">Pilih nama anggota untuk melihat kartunya.</div>';
+}
+function setKartuButtons(on){
+  document.getElementById('ktBtnPrint').disabled=!on;
+  document.getElementById('ktBtnPdf').disabled=!on;
+}
+function renderKartuList(){
+  const q=document.getElementById('ktName').value.trim().toLowerCase();
+  const school=document.getElementById('ktSchool').value;
+  const rows=members.filter(m=>String(m.name).toLowerCase().includes(q)&&(!school||String(m.school||'').trim()===school))
+    .sort((a,b)=>String(a.name).localeCompare(String(b.name),'id'));
+  document.getElementById('ktCount').textContent=`${rows.length} anggota ditemukan`;
+  const list=document.getElementById('ktList');
+  if(!rows.length){
+    list.innerHTML=`<div class="kt-empty">${members.length?'Tidak ada yang cocok. Ubah nama atau pilih sekolah lain.':'Data anggota belum termuat. Periksa koneksi internet lalu muat ulang halaman.'}</div>`;
+    return;
+  }
+  list.innerHTML=rows.map(m=>`<button type="button" class="kt-item${m.id===ktSelected?' active':''}" data-id="${esc(m.id)}"><strong>${esc(m.name)}</strong><span>${esc(m.school)}</span></button>`).join('');
+  list.querySelectorAll('.kt-item').forEach(b=>b.onclick=()=>selectKartu(b.dataset.id));
+}
+async function selectKartu(id){
+  const m=members.find(x=>String(x.id)===String(id)); if(!m) return;
+  const job=++ktJob;
+  ktSelected=m.id; ktImage=null; setKartuButtons(false);
+  document.querySelectorAll('.kt-item').forEach(b=>b.classList.toggle('active',b.dataset.id===String(m.id)));
+  const prev=document.getElementById('ktPreview');
+  prev.innerHTML='<div class="kt-empty">Menyiapkan kartu...</div>';
+  let stage;
+  try{
+    const date=new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
+    stage=document.createElement('div'); stage.id='ktStage';
+    stage.innerHTML=`<div class="kcard">
+      <div class="hdr"><div class="logo"><img src="${kkksLogo||LOGO_DATA}" alt=""></div>
+        <div><div class="t1">KELOMPOK KERJA KEPALA SEKOLAH</div><div class="t2">PANGERAN SUKMA ARYA NINGRAT</div><div class="t3">Kec. Arut Selatan, Kab. Kotawaringin Barat</div></div></div>
+      <div class="divider"></div>
+      <div class="body">
+        <div class="left"><div class="name">${esc(m.name)}</div><div class="school">${esc(m.school)}</div><div class="nip">NIP: ${esc(m.nip)}</div>
+          <div class="issue">Dikeluarkan di Pangkalan Bun<br>Pada Tanggal : ${date}<br>Ketua KKKS,</div>
+          <div class="sig">HASBULLAH JAINI, S.Pd.SD., M.M.</div></div>
+        <div class="qr"></div>
+      </div>
+      <div class="footer">© ${new Date().getFullYear()} PANGERAN SUKMA ARYA NINGRAT · kkksarutselatan.com</div>
+    </div>`;
+    document.body.appendChild(stage);
+    // QR dibuat besar lalu diperkecil agar tajam saat dicetak
+    new QRCode(stage.querySelector('.qr'),{text:String(m.qrCode),width:288,height:288,correctLevel:QRCode.CorrectLevel.H});
+    await Promise.all([...stage.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));
+    const canvas=await html2canvas(stage.firstElementChild,{scale:4,backgroundColor:null,logging:false});
+    if(job!==ktJob) return;
+    ktImage=canvas.toDataURL('image/png');
+    prev.innerHTML=`<img src="${ktImage}" alt="Kartu anggota ${esc(m.name)}">`;
+    setKartuButtons(true);
+    if(window.innerWidth<=800) prev.scrollIntoView({behavior:'smooth',block:'center'});
+  }catch(e){
+    if(job===ktJob) prev.innerHTML='<div class="kt-empty">Kartu gagal dibuat. Periksa koneksi internet, muat ulang halaman, lalu coba lagi.</div>';
+  }finally{ if(stage) stage.remove(); }
+}
+function printKartu(){
+  if(!ktImage) return;
+  let area=document.getElementById('ktPrint');
+  if(!area){ area=document.createElement('div'); area.id='ktPrint'; document.body.appendChild(area); }
+  area.innerHTML=`<img src="${ktImage}" alt="Kartu anggota">`;
+  document.body.classList.add('kt-printing');
+  area.firstChild.decode().catch(()=>{}).then(()=>window.print());
+}
+window.addEventListener('afterprint',()=>document.body.classList.remove('kt-printing'));
+function downloadKartuPDF(){
+  if(!ktImage) return;
+  const m=members.find(x=>x.id===ktSelected); if(!m) return;
+  if(!window.jspdf){ showToast('❌ Pembuat PDF belum termuat. Muat ulang halaman.','error'); return; }
+  const w=85.725, h=53.975;
+  const pdf=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:[w,h]});
+  pdf.addImage(ktImage,'PNG',0,0,w,h);
+  pdf.save(`Kartu_${String(m.name).replace(/[^\p{L}\p{N}]+/gu,'_').replace(/^_|_$/g,'')}.pdf`);
 }
 
 // ============================================
